@@ -61,6 +61,20 @@ xcodebuild archive -quiet \
     OTHER_CODE_SIGN_FLAGS="--timestamp" \
     SPARKLE_FEED_URL="$FEED_URL"
 cp -R "$ARCHIVE/Products/Applications/TorrMoz.app" "$APP"
+
+# Xcode re-signs Sparkle.framework but not the helper tools inside it, which keep Sparkle's
+# own signature without a timestamp; notarization rejects that. Re-sign inside out
+# (as Sparkle's docs describe), then the widget extension and the app, keeping their entitlements.
+echo "==> Re-signing Sparkle helpers"
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+sign() { codesign --force --sign "$SIGN_HASH" --options runtime --timestamp "$@"; }
+sign "$SPARKLE/XPCServices/Installer.xpc"
+sign --preserve-metadata=entitlements "$SPARKLE/XPCServices/Downloader.xpc"
+sign "$SPARKLE/Autoupdate"
+sign "$SPARKLE/Updater.app"
+sign "$APP/Contents/Frameworks/Sparkle.framework"
+sign --preserve-metadata=entitlements,requirements,flags "$APP/Contents/PlugIns/TorrMozWidgets.appex"
+sign --preserve-metadata=entitlements,requirements,flags "$APP"
 codesign --verify --deep --strict --verbose=1 "$APP"
 
 echo "==> DMG"
