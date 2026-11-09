@@ -86,8 +86,14 @@ struct MainToolbar: ToolbarContent {
             // Pushes the buttons to the right edge, as in the design.
             ToolbarSpacer(.flexible)
         }
-        ToolbarItemGroup(placement: .primaryAction) {
+        ToolbarItem(placement: .primaryAction) {
             LimitButton()
+        }
+        if #available(macOS 26.0, *) {
+            // The limit gets its own glass capsule; trash and "+" share the next one.
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
             Button {
                 model.requestRemove(model.selection, withFiles: false)
             } label: {
@@ -121,9 +127,27 @@ struct LimitButton: View {
             }
             .labelStyle(.titleAndIcon)
         }
-        .buttonStyle(LimitButtonStyle(isOn: on))
+        .modifier(LimitLook(isOn: on))
         .help("Ограничить скорость (⌘T)")
         .accessibilityValue(on ? Text("включён") : Text("выключен"))
+    }
+}
+
+/// macOS 26: a plain toolbar button when off, an accent-filled glass capsule when on.
+/// Earlier systems keep the capsule from the design.
+private struct LimitLook: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            if isOn {
+                content.buttonStyle(.glassProminent)
+            } else {
+                content
+            }
+        } else {
+            content.buttonStyle(LimitButtonStyle(isOn: isOn))
+        }
     }
 }
 
