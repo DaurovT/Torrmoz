@@ -21,7 +21,7 @@
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="$(EngineDir)\*torrmoz_engine.dll;$(EngineDir)\libtorrmoz_engine.dylib"
+    <None Include="$(EngineDir)\*torrmoz_engine.dll;$(EngineDir)\*torrmoz_engine.dylib"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
