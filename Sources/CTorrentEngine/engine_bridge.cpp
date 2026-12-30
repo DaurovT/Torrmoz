@@ -8,6 +8,13 @@
 #include <string_view>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include "libtransmission/transmission.h"
 #include "libtransmission/error.h"
 #include "libtransmission/log.h"
@@ -31,6 +38,25 @@ struct te_session
 
 namespace
 {
+
+// All paths crossing this API are UTF-8. std::filesystem would read a plain
+// char* in the ANSI code page on Windows and mangle non-Latin folder names.
+std::filesystem::path utf8_path(char const* text)
+{
+#ifdef _WIN32
+    auto const length = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
+    if (length <= 1)
+    {
+        return {};
+    }
+    auto wide = std::wstring(static_cast<size_t>(length), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text, -1, wide.data(), length);
+    wide.resize(static_cast<size_t>(length - 1));
+    return std::filesystem::path{ wide };
+#else
+    return std::filesystem::path{ text };
+#endif
+}
 
 char* copy_string(std::string_view text)
 {
@@ -119,8 +145,8 @@ te_session* te_session_open(char const* config_dir, char const* download_dir)
     tr_lib_init();
 
     std::error_code ignored;
-    std::filesystem::create_directories(config_dir, ignored);
-    std::filesystem::create_directories(download_dir, ignored);
+    std::filesystem::create_directories(utf8_path(config_dir), ignored);
+    std::filesystem::create_directories(utf8_path(download_dir), ignored);
 
     auto settings = tr_sessionLoadSettings(config_dir);
 

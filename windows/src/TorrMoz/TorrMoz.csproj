@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- net10.0-windows adds toast notifications; plain net10.0 runs the UI on macOS during development. -->
+    <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <OutputType>WinExe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>Assets\TorrMoz.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>TorrMoz</AssemblyName>
+    <Product>TorrMoz</Product>
+    <!-- Folder with the built engine library; CI passes its own. -->
+    <EngineDir Condition="'$(EngineDir)' == ''">$(MSBuildThisFileDirectory)..\..\..\build\win-engine-mac</EngineDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <ProjectReference Include="..\TorrMoz.Core\TorrMoz.Core.csproj" />
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(EngineDir)\*torrmoz_engine.dll;$(EngineDir)\libtorrmoz_engine.dylib"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -3,6 +3,8 @@
 A minimal native BitTorrent client for macOS: one window, progress rings, desktop widgets.
 Built with Swift and SwiftUI on top of [libtransmission](https://github.com/transmission/transmission).
 
+The Windows version lives in [windows/](windows/README.md).
+
 ## Requirements
 
 - macOS 14 or later, Apple Silicon

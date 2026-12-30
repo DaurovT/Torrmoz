@@ -14,3 +14,9 @@ xcuserdata/
 
 # Working notes (the current PRD lives in Claude Docs)
 /# PRD*
+
+# Windows version
+/windows/**/bin/
+/windows/**/obj/
+/windows/publish/
+/windows/releases/

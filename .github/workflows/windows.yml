@@ -1,0 +1,83 @@
+name: Windows
+
+# Builds, tests and packs the Windows version. A tag win-vX.Y.Z also publishes it.
+on:
+  push:
+    branches: [master, windows]
+    tags: ["win-v*"]
+    paths: ["windows/**", "Sources/CTorrentEngine/**", "Vendor/transmission", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      VPK_VERSION: "1.2.161" # keep equal to the Velopack package in TorrMoz.csproj
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: curl and OpenSSL
+        run: vcpkg install curl openssl --triplet x64-windows-static-md
+        working-directory: ${{ runner.temp }} # outside the repo: classic (not manifest) mode
+
+      - name: Engine
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          cmake -S windows/engine -B build/win-engine -G Ninja -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build/win-engine --target torrmoz_engine
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF -like 'refs/tags/win-v*') { $env:GITHUB_REF_NAME.Substring(5) } else { '1.0.0' }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Test
+        working-directory: windows
+        run: dotnet test --project tests/TorrMoz.Tests -p:EngineDir=${{ github.workspace }}\build\win-engine
+
+      - name: Publish
+        working-directory: windows
+        run: >
+          dotnet publish src/TorrMoz -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained
+          -p:Version=${{ env.VERSION }} -p:EngineDir=${{ github.workspace }}\build\win-engine -o publish
+
+      - name: Installer
+        working-directory: windows
+        run: |
+          dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
+          vpk pack --packId TorrMoz --packTitle TorrMoz --packAuthors "PHARMIQ ACADEMY" --packVersion ${{ env.VERSION }} --packDir publish --mainExe TorrMoz.exe --icon src/TorrMoz/Assets/TorrMoz.ico --framework vcredist143-x64 --outputDir releases
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TorrMoz-windows-${{ env.VERSION }}
+          path: windows/releases/
+
+      # One rolling pre-release holds the update feed, so it never becomes "latest"
+      # (the Mac app reads its updates from the latest release).
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/win-v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view windows *> $null
+          if ($LASTEXITCODE) {
+            gh release create windows --prerelease --latest=false --title "TorrMoz for Windows" --notes "Download TorrMoz-win-Setup.exe"
+          }
+          gh release upload windows (Get-ChildItem windows/releases/*).FullName --clobber
