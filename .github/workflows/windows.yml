@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
@@ -27,7 +31,8 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: curl and OpenSSL
-        run: vcpkg install curl openssl --triplet x64-windows-static-md
+        shell: pwsh
+        run: vcpkg install curl openssl --triplet x64-windows-static-md *>&1 | Tee-Object -Append "$env:RUNNER_TEMP\ci.log"
         working-directory: ${{ runner.temp }} # outside the repo: classic (not manifest) mode
 
       - name: Engine
@@ -37,9 +42,9 @@ jobs:
           & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
           cmake -S windows/engine -B build/win-engine -G Ninja -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md *>&1 | Tee-Object -Append "$env:RUNNER_TEMP\ci.log"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build build/win-engine --target torrmoz_engine
+          cmake --build build/win-engine --target torrmoz_engine *>&1 | Tee-Object -Append "$env:RUNNER_TEMP\ci.log"
 
       - name: Version
         shell: pwsh
@@ -49,13 +54,15 @@ jobs:
 
       - name: Test
         working-directory: windows
-        run: dotnet test --project tests/TorrMoz.Tests -p:EngineDir=${{ github.workspace }}\build\win-engine
+        shell: pwsh
+        run: dotnet test --project tests/TorrMoz.Tests -p:EngineDir=${{ github.workspace }}\build\win-engine *>&1 | Tee-Object -Append "$env:RUNNER_TEMP\ci.log"
 
       - name: Publish
         working-directory: windows
+        shell: pwsh
         run: >
           dotnet publish src/TorrMoz -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained
-          -p:Version=${{ env.VERSION }} -p:EngineDir=${{ github.workspace }}\build\win-engine -o publish
+          -p:Version=${{ env.VERSION }} -p:EngineDir=${{ github.workspace }}\build\win-engine -o publish *>&1 | Tee-Object -Append "$env:RUNNER_TEMP\ci.log"
 
       # The portable ZIP runs without an installer, so the Visual C++ runtime goes next to the exe.
       - name: Visual C++ runtime
@@ -67,9 +74,10 @@ jobs:
 
       - name: Installer
         working-directory: windows
+        shell: pwsh
         run: |
           dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
-          vpk pack --packId TorrMoz --packTitle TorrMoz --packAuthors "PHARMIQ ACADEMY" --packVersion ${{ env.VERSION }} --packDir publish --mainExe TorrMoz.exe --icon src/TorrMoz/Assets/TorrMoz.ico --framework vcredist143-x64 --outputDir releases
+          vpk pack --packId TorrMoz --packTitle TorrMoz --packAuthors "PHARMIQ ACADEMY" --packVersion ${{ env.VERSION }} --packDir publish --mainExe TorrMoz.exe --icon src/TorrMoz/Assets/TorrMoz.ico --framework vcredist143-x64 --outputDir releases *>&1 | Tee-Object -Append "$env:RUNNER_TEMP\ci.log"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -94,3 +102,18 @@ jobs:
             gh release create windows --prerelease --latest=false --title "TorrMoz for Windows" --notes "Download TorrMoz-win-Setup.exe"
           }
           gh release upload windows (Get-ChildItem windows/releases/*).FullName --clobber
+
+      # Logs need a GitHub sign-in; annotations are visible to anyone looking at the run.
+      - name: Explain the failure
+        if: failure()
+        shell: pwsh
+        run: |
+          $log = "$env:RUNNER_TEMP\ci.log"
+          if (Test-Path $log) {
+            $errors = Select-String -Path $log -Pattern '\berror\b|^failed|Error:|FAILED' | Select-Object -First 25 | ForEach-Object Line
+            $tail = Get-Content $log -Tail 30
+            foreach ($block in @($errors, $tail)) {
+              $text = ($block -join "`n").Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+              Write-Output "::error::$text"
+            }
+          }
