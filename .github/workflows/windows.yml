@@ -57,6 +57,14 @@ jobs:
           dotnet publish src/TorrMoz -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained
           -p:Version=${{ env.VERSION }} -p:EngineDir=${{ github.workspace }}\build\win-engine -o publish
 
+      # The portable ZIP runs without an installer, so the Visual C++ runtime goes next to the exe.
+      - name: Visual C++ runtime
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" | Sort-Object FullName | Select-Object -Last 1
+          Copy-Item "$crt\*.dll" windows/publish
+
       - name: Installer
         working-directory: windows
         run: |
@@ -67,6 +75,11 @@ jobs:
         with:
           name: TorrMoz-windows-${{ env.VERSION }}
           path: windows/releases/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TorrMoz-windows-portable
+          path: windows/publish/
 
       # One rolling pre-release holds the update feed, so it never becomes "latest"
       # (the Mac app reads its updates from the latest release).
