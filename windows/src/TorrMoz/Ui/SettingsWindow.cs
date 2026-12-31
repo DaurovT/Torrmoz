@@ -73,6 +73,11 @@ public sealed class SettingsWindow : Window
         Add(L.T("Значок в трее"),
             Check(L.T("Закрытое окно сворачивается в трей"), settings.ShowTrayIcon, v => settings.ShowTrayIcon = v));
 
+        if (OperatingSystem.IsWindows())
+            Add(L.T("Файлы и ссылки"),
+                Ui.Row(0, Ui.Button(L.T("Открывать в TorrMoz"), () => { if (OperatingSystem.IsWindows()) Associations.MakeDefault(); })),
+                Ui.Wrapped(L.T("Файлы .torrent и magnet-ссылки")));
+
         var status = Ui.Text(L.T("Версия {0}", updater.Version), 12, color: "sub");
         var restart = Ui.Button(L.T("Перезапустить и обновить"), restartToUpdate, primary: true);
         restart.IsVisible = updater.IsReady;

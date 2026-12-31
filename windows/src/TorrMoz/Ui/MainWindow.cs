@@ -170,7 +170,7 @@ public sealed class MainWindow : Window
         if (_model.FreeSpace is { } free) parts.Add(L.T("свободно {0}", Format.Size(free)));
         _footer.Text = string.Join("  ·  ", parts);
 
-        _banner.IsVisible = OperatingSystem.IsWindows() && !_model.Settings.AskedToBeDefaultApp && !Associations.IsDefaultForMagnet;
+        _banner.IsVisible = OperatingSystem.IsWindows() && !_model.Settings.AskedToBeDefaultApp && !(Associations.IsDefaultForMagnet && Associations.IsDefaultForFiles);
     }
 
     private void RenderList()
@@ -370,8 +370,8 @@ public sealed class MainWindow : Window
             _model.SettingsChanged();
         });
         var text = Ui.Column(3,
-            Ui.Text(L.T("Открывать magnet-ссылки в TorrMoz?"), weight: FontWeight.SemiBold),
-            Ui.Wrapped(L.T("Тогда клик по ссылке в браузере сразу начнёт загрузку здесь. Windows может открыть «Параметры», чтобы вы подтвердили выбор.")));
+            Ui.Text(L.T("Открывать торренты в TorrMoz?"), weight: FontWeight.SemiBold),
+            Ui.Wrapped(L.T("Тогда magnet-ссылки и файлы .torrent будут открываться здесь. Windows может открыть «Параметры», чтобы вы подтвердили выбор.")));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 14 };
         grid.Children.Add(text.Column(0));
         grid.Children.Add(Ui.Row(8, no, yes).Column(1));

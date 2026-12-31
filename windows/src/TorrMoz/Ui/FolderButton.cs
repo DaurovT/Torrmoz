@@ -11,14 +11,21 @@ public sealed class FolderButton : DropDownButton
 
     private readonly Settings _settings;
     private readonly Action<string> _chosen;
+    private readonly MenuFlyout _menu = new();
 
     public FolderButton(Settings settings, string folder, Action<string> chosen)
     {
         (_settings, _chosen) = (settings, chosen);
-        var menu = new MenuFlyout();
-        menu.Opening += (_, _) => Fill(menu);
-        Flyout = menu;
+        Fill();
+        Flyout = _menu;
         Show(folder);
+    }
+
+    // Items must be in the menu before it opens: ones added while it opens are never drawn.
+    protected override void OnClick()
+    {
+        Fill();
+        base.OnClick();
     }
 
     private void Show(string folder)
@@ -34,16 +41,16 @@ public sealed class FolderButton : DropDownButton
         _chosen(folder);
     }
 
-    private void Fill(MenuFlyout menu)
+    private void Fill()
     {
-        menu.Items.Clear();
+        _menu.Items.Clear();
         foreach (var folder in _settings.FolderChoices)
         {
             var item = new MenuItem { Header = folder };
             item.Click += (_, _) => Choose(folder);
-            menu.Items.Add(item);
+            _menu.Items.Add(item);
         }
-        menu.Items.Add(new Separator());
+        _menu.Items.Add(new Separator());
         var other = new MenuItem { Header = L.T("Другая папка…") };
         other.Click += async (_, _) =>
         {
@@ -51,6 +58,6 @@ public sealed class FolderButton : DropDownButton
             var picked = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L.T("Выбрать") });
             if (picked.FirstOrDefault()?.TryGetLocalPath() is { } path) Choose(path);
         };
-        menu.Items.Add(other);
+        _menu.Items.Add(other);
     }
 }

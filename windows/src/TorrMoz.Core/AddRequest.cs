@@ -13,6 +13,29 @@ public sealed class AddRequest(int torrentId, bool isMagnet, string name, string
     public bool[] Wanted { get; private set; } = [];
     public string Folder { get; set; } = folder;
     public bool HasMetadata { get; private set; }
+    /// <summary>"Create a subfolder" is ticked.</summary>
+    public bool Subfolder { get; set; }
+
+    /// <summary>
+    /// The name of the subfolder on offer: only for a single file. A torrent with several
+    /// files already keeps them in its own folder, <see cref="OwnFolder"/>.
+    /// </summary>
+    public string? SubfolderName
+    {
+        get
+        {
+            if (Files.Count != 1 || Files[0].Path.Contains('/')) return null;
+            var file = Files[0].Path;
+            var name = System.IO.Path.GetFileNameWithoutExtension(file).TrimEnd(' ', '.');
+            // Without an extension the folder would get the file's own name; inside it that is fine.
+            return name.Length > 0 ? name : null;
+        }
+    }
+
+    public string? OwnFolder => Files.Count > 0 && Files[0].Path.Split('/') is { Length: > 1 } parts ? parts[0] : null;
+
+    public string Destination =>
+        Subfolder && SubfolderName is { } name ? System.IO.Path.Combine(Folder, name) : Folder;
     public HashSet<string> Expanded { get; } = [];
 
     /// <summary>The file list arrived (at once for .torrent files, later for magnet links).</summary>

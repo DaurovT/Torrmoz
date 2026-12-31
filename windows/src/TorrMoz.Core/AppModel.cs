@@ -232,7 +232,7 @@ public sealed class AppModel : IDisposable
         if (!AddQueue.Remove(request)) return;
         var id = request.TorrentId;
         if (request.HasMetadata) _engine.SetFilesWanted(id, request.UnwantedIndices, wanted: false);
-        if (!Settings.SamePath(request.Folder, Settings.DownloadFolder)) _engine.SetDownloadDirectory(id, request.Folder);
+        if (!Settings.SamePath(request.Destination, Settings.DownloadFolder)) _engine.SetDownloadDirectory(id, request.Destination);
         Settings.Remember(request.Folder);
         Settings.Save();
         _engine.Start(id);

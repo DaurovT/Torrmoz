@@ -260,3 +260,33 @@ public class EngineTests
         Assert.True(Settings.Load(path).LimitEnabled);
     }
 }
+
+public class SubfolderTests
+{
+    private static AddRequest Request(params string[] paths)
+    {
+        var request = new AddRequest(1, false, "name", "base");
+        request.Load("name", paths.Select((p, i) => new TorrentFile(i, p, 10, true)).ToList());
+        return request;
+    }
+
+    [Fact]
+    public void SingleFileGetsASubfolderOnlyWhenAsked()
+    {
+        var request = Request("Setup 2.1.exe");
+        Assert.Equal("Setup 2.1", request.SubfolderName);
+        Assert.Equal("base", request.Destination);
+        request.Subfolder = true;
+        Assert.Equal(Path.Combine("base", "Setup 2.1"), request.Destination);
+    }
+
+    [Fact]
+    public void SeveralFilesAlreadyHaveTheirFolder()
+    {
+        var request = Request("Game/setup.exe", "Game/data.bin");
+        request.Subfolder = true;
+        Assert.Null(request.SubfolderName);
+        Assert.Equal("Game", request.OwnFolder);
+        Assert.Equal("base", request.Destination);
+    }
+}

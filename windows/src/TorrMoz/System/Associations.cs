@@ -22,6 +22,8 @@ public static partial class Associations
         Write(FileType + @"\DefaultIcon", null, $"\"{Exe}\",0");
         Write(FileType + @"\shell\open\command", null, Command);
         Write(@".torrent\OpenWithProgids", FileType, "");
+        // Takes .torrent files only if no program has them yet.
+        if (string.IsNullOrEmpty(Read(Classes + ".torrent"))) Write(".torrent", null, FileType);
         WriteProtocol("TorrMoz.magnet");
         // Used by notifications to show a finished download.
         WriteProtocol("torrmoz");
@@ -46,24 +48,38 @@ public static partial class Associations
         if (Read(Classes + @"magnet\shell\open\command")?.Contains("TorrMoz.exe", StringComparison.OrdinalIgnoreCase) == true)
             Registry.CurrentUser.DeleteSubKeyTree(Classes + "magnet", throwOnMissingSubKey: false);
         Registry.CurrentUser.DeleteSubKeyTree(@"Software\TorrMoz", throwOnMissingSubKey: false);
+        using (var type = Registry.CurrentUser.OpenSubKey(Classes + ".torrent", writable: true))
+            if (type?.GetValue(null) as string == FileType) type.DeleteValue("", throwOnMissingValue: false);
+        using (var with = Registry.CurrentUser.OpenSubKey(Classes + @".torrent\OpenWithProgids", writable: true))
+            with?.DeleteValue(FileType, throwOnMissingValue: false);
         using var apps = Registry.CurrentUser.OpenSubKey(@"Software\RegisteredApplications", writable: true);
         apps?.DeleteValue(AppId, throwOnMissingValue: false);
     }
 
-    private static string? UserChoice =>
-        Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\magnet\UserChoice")
-            ?.GetValue("ProgId") as string;
+    private static string? Choice(string key)
+    {
+        using var k = Registry.CurrentUser.OpenSubKey(key + @"\UserChoice");
+        return k?.GetValue("ProgId") as string;
+    }
 
-    public static bool IsDefaultForMagnet => UserChoice is { } choice
-        ? choice == "TorrMoz.magnet"
-        : Read(Classes + @"magnet\shell\open\command") == Command;
+    public static bool IsDefaultForMagnet =>
+        Choice(@"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\magnet") is { } choice
+            ? choice == "TorrMoz.magnet"
+            : Read(Classes + @"magnet\shell\open\command") == Command;
 
-    /// <summary>Takes magnet links. If another app was chosen before, Windows only lets the user change it.</summary>
+    public static bool IsDefaultForFiles =>
+        Choice(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.torrent") is { } choice
+            ? choice == FileType
+            : Read(Classes + ".torrent") == FileType;
+
+    /// <summary>Takes magnet links and .torrent files. If another app was chosen before, Windows only lets the user change it.</summary>
     public static void MakeDefault()
     {
         Register();
         WriteProtocol("magnet");
-        if (!IsDefaultForMagnet)
+        Write(".torrent", null, FileType);
+        SHChangeNotify(0x08000000, 0, 0, 0);
+        if (!IsDefaultForMagnet || !IsDefaultForFiles)
             Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=" + AppId) { UseShellExecute = true });
     }
 

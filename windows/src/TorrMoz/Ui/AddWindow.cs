@@ -18,6 +18,8 @@ public sealed class AddWindow : Window
     private readonly StackPanel _rows = new();
     private readonly CheckBox _all = new();
     private readonly Border _list;
+    private readonly CheckBox _subfolder = new();
+    private readonly TextBlock _ownFolder = Ui.Wrapped("");
     private bool _decided;
 
     public AddWindow(AppModel model, AddRequest request)
@@ -54,7 +56,8 @@ public sealed class AddWindow : Window
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
 
         var saveTo = Ui.Row(12, Ui.Text(L.T("Сохранить в"), color: "sub"), folder);
-        var body = Ui.Column(18, Ui.Column(3, _title, _subtitle), _files, saveTo, _summary, buttons);
+        _subfolder.IsCheckedChanged += (_, _) => request.Subfolder = _subfolder.IsChecked == true;
+        var body = Ui.Column(18, Ui.Column(3, _title, _subtitle), _files, Ui.Column(8, saveTo, _subfolder, _ownFolder), _summary, buttons);
         body.Margin = new Thickness(24);
         Content = body;
 
@@ -109,6 +112,11 @@ public sealed class AddWindow : Window
             _files.Content = column;
             RenderRows();
         }
+        _subfolder.IsVisible = _request.SubfolderName is not null;
+        if (_request.SubfolderName is { } name)
+            _subfolder.Content = new TextBlock { Text = L.T("Создать подпапку «{0}»", name), TextWrapping = TextWrapping.Wrap };
+        _ownFolder.IsVisible = _request.OwnFolder is not null;
+        if (_request.OwnFolder is { } own) _ownFolder.Text = L.T("Файлы лягут в отдельную папку «{0}»", own);
         UpdateSummary();
     }
 
