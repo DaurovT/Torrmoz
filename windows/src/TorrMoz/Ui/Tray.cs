@@ -18,6 +18,8 @@ public sealed class Tray : IDisposable
     {
         (_model, _open, _add, _quit) = (model, open, add, quit);
         _icon.Clicked += (_, _) => _open();
+        // The system icon is only created once it is registered with the application.
+        TrayIcon.SetIcons(Application.Current!, [_icon]);
         _model.Changed += Update;
         Update();
     }
