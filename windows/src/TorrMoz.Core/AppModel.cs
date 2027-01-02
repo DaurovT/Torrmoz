@@ -37,6 +37,7 @@ public sealed class AppModel : IDisposable
     private readonly Dictionary<int, ItemStatus> _lastStatus = [];
     private readonly HashSet<int> _waitingForFolder = [];
     private readonly Dictionary<int, ItemKind> _kinds = [];
+    private readonly Dictionary<int, Category> _categories = [];
     private bool _disposed;
     /// <summary>The engine removes asynchronously; hide these until they are gone (ids are not reused).</summary>
     private readonly HashSet<int> _removed = [];
@@ -65,7 +66,15 @@ public sealed class AppModel : IDisposable
         _ => true,
     };
 
-    public IEnumerable<TorrentItem> VisibleItems => Items.Where(i => Includes(Filter, i));
+    /// <summary>The list as shown: newest first, and by category first if grouping is on.</summary>
+    public IEnumerable<TorrentItem> VisibleItems
+    {
+        get
+        {
+            var shown = Items.Where(i => Includes(Filter, i));
+            return Settings.GroupByType ? shown.OrderBy(i => i.Category) : shown;
+        }
+    }
     public int Count(Filter filter) => Items.Count(i => Includes(filter, i));
     public int DownloadingCount => Items.Count(i => i.Status is ItemStatus.Downloading or ItemStatus.Metadata);
     public bool HasRunning => Items.Any(i => i.IsRunning);
@@ -103,7 +112,7 @@ public sealed class AppModel : IDisposable
 
         var pending = AddQueue.Select(r => r.TorrentId).ToHashSet();
         var all = snapshots.Where(s => !pending.Contains(s.Id) && !_removed.Contains(s.Id))
-            .Select(s => TorrentItem.From(s, KindOf(s)))
+            .Select(s => TorrentItem.From(s, KindOf(s)) with { Category = CategoryOf(s) })
             .OrderByDescending(i => i.Id)
             .ToList();
 
@@ -127,6 +136,13 @@ public sealed class AppModel : IDisposable
         Selection.IntersectWith(all.Select(i => i.Id));
         _platform.SetKeepAwake(Settings.PreventSleep && DownloadingCount > 0);
         Changed?.Invoke();
+    }
+
+    private Category CategoryOf(TorrentSnapshot snapshot)
+    {
+        if (_categories.TryGetValue(snapshot.Id, out var known)) return known;
+        if (snapshot.MetadataProgress < 1 || _engine.Files(snapshot.Id) is not { Count: > 0 } files) return Category.Other;
+        return _categories[snapshot.Id] = Categories.Of(files);
     }
 
     private ItemKind? KindOf(TorrentSnapshot snapshot)

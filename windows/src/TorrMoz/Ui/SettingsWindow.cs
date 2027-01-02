@@ -64,6 +64,9 @@ public sealed class SettingsWindow : Window
             Number(L.T("Скачивание"), (decimal)settings.LimitDownloadMBps, 0.1m, "0.#", L.T("МБ/с"), v => settings.LimitDownloadMBps = (double)v),
             Number(L.T("Отдача"), settings.LimitUploadKBps, 10, "0", L.T("КБ/с"), v => settings.LimitUploadKBps = Math.Max(1, (int)v)),
             Ui.Wrapped(L.T("Включается кнопкой «Лимит» или Ctrl+T")));
+        Add(L.T("Список"),
+            Check(L.T("Группировать по типу"), settings.GroupByType, v => settings.GroupByType = v),
+            Ui.Wrapped(L.T("Видео, музыка, программы и игры — отдельными разделами")));
         Add(L.T("Раздача"),
             Check(L.T("Раздавать после загрузки"), settings.SeedAfterDownload, v => settings.SeedAfterDownload = v),
             Ui.Wrapped(L.T("Без ограничений, пока вы сами не поставите паузу")));

@@ -16,6 +16,7 @@ public sealed class Settings
     public bool SeedAfterDownload { get; set; } = true;
     public bool PreventSleep { get; set; } = true;
     public Accent Accent { get; set; } = Accent.Indigo;
+    public bool GroupByType { get; set; }
     public bool LimitEnabled { get; set; }
     /// <summary>Most recent first, at most 5.</summary>
     public List<string> RecentFolders { get; set; } = [];

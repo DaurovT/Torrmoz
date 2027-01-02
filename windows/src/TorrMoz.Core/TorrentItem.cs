@@ -10,6 +10,7 @@ public sealed record TorrentItem
     public required int Id { get; init; }
     public required string Name { get; init; }
     public ItemKind Kind { get; init; }
+    public Category Category { get; init; } = Category.Other;
     public ItemStatus Status { get; init; }
     public double Ring { get; init; }
     public string Label { get; init; } = "";

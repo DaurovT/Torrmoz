@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -36,6 +37,7 @@ public sealed class MainWindow : Window
     private readonly Border _dropOverlay;
     private readonly Border _banner;
     private readonly Dictionary<int, TorrentRow> _rows = [];
+    private readonly Dictionary<Category, ListBoxItem> _headers = [];
     private int? _scrolledTo;
     private bool _syncing;
 
@@ -91,6 +93,9 @@ public sealed class MainWindow : Window
             .Paint(Border.BackgroundProperty, "chrome").Paint(Border.BorderBrushProperty, "border");
 
         // List and footer
+        // Rows are ready-made controls that move between positions; a virtualizing panel
+        // leaves moved ones blank.
+        _list.ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel());
         _list.SelectionChanged += (_, _) =>
         {
             if (_syncing) return;
@@ -183,17 +188,38 @@ public sealed class MainWindow : Window
             _list.Items.Remove(_rows[gone]);
             _rows.Remove(gone);
         }
-        for (var index = 0; index < visible.Count; index++)
+        var grouped = _model.Settings.GroupByType;
+        var shown = grouped ? visible.Select(i => i.Category).ToHashSet() : [];
+        foreach (var gone in _headers.Keys.Where(c => !shown.Contains(c)).ToList())
         {
-            var item = visible[index];
+            _list.Items.Remove(_headers[gone]);
+            _headers.Remove(gone);
+        }
+        var position = 0;
+        void Place(ListBoxItem line)
+        {
+            if (position >= _list.Items.Count || !ReferenceEquals(_list.Items[position], line))
+            {
+                _list.Items.Remove(line);
+                _list.Items.Insert(position, line);
+            }
+            position++;
+        }
+        Category? group = null;
+        foreach (var item in visible)
+        {
+            if (grouped && item.Category != group)
+            {
+                group = item.Category;
+                if (!_headers.TryGetValue(item.Category, out var header))
+                    _headers[item.Category] = header = GroupHeader();
+                ((TextBlock)header.Content!).Text = $"{Categories.Title(item.Category)}  {visible.Count(i => i.Category == item.Category)}";
+                Place(header);
+            }
             if (!_rows.TryGetValue(item.Id, out var row))
                 _rows[item.Id] = row = new TorrentRow(item.Id, _model.Primary, id => Reveal([id]));
             row.Update(item, _model.Highlighted == item.Id);
-            if (index >= _list.Items.Count || !ReferenceEquals(_list.Items[index], row))
-            {
-                _list.Items.Remove(row);
-                _list.Items.Insert(index, row);
-            }
+            Place(row);
             var selected = Selected.Contains(item.Id);
             if (row.IsSelected != selected) row.IsSelected = selected;
         }
@@ -207,6 +233,13 @@ public sealed class MainWindow : Window
             if (_scrolledTo is { } id && _rows.TryGetValue(id, out var row)) _list.ScrollIntoView(row);
         }
     }
+
+    /// <summary>A group's title. Disabled, so it can't be selected and the arrows skip it.</summary>
+    private static ListBoxItem GroupHeader() => new()
+    {
+        Content = Ui.Text(size: 11, weight: FontWeight.SemiBold, color: "sub"),
+        Padding = new Thickness(18, 12, 18, 4), IsEnabled = false, Focusable = false,
+    };
 
     // Actions
 

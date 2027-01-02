@@ -290,3 +290,20 @@ public class SubfolderTests
         Assert.Equal("base", request.Destination);
     }
 }
+
+public class CategoryTests
+{
+    private static Category Of(params (string Path, long Size)[] files) =>
+        Categories.Of(files.Select((f, i) => new TorrentFile(i, f.Path, f.Size, true)).ToList());
+
+    [Fact]
+    public void GuessesWhatATorrentHolds()
+    {
+        Assert.Equal(Category.Video, Of(("s/01.MKV", 900), ("s/ru.srt", 1), ("s/poster.jpg", 5)));
+        Assert.Equal(Category.Programs, Of(("g/setup.exe", 5), ("g/data.bin", 900)));
+        Assert.Equal(Category.Programs, Of(("ubuntu.iso", 900)));
+        Assert.Equal(Category.Music, Of(("a/01.flac", 300), ("a/cover.jpg", 5), ("a/log.txt", 1)));
+        Assert.Equal(Category.Books, Of(("book.epub", 3)));
+        Assert.Equal(Category.Other, Of(("data.bin", 10)));
+    }
+}
